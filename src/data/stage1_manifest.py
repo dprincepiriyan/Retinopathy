@@ -17,7 +17,11 @@ source         DR      glaucoma    cataract
 odir_s1        known   known       known
 eyepacs_s1     known   unknown     unknown
 aptos2019      known   unknown     unknown
+airogs (opt.)  unknown known       unknown
 =============  ======  ==========  ==========
+
+AIROGS (EyePACS screening, see `src/data/airogs_manifest.py`) adds glaucoma labels from a
+second source, so P(glaucoma) is no longer learned from ODIR's camera style alone.
 
 Fold / split assignments are copied from the source manifests, so APTOS fold-0 scans
 remain in the locked test split for both stages (no cross-stage leakage).
@@ -37,10 +41,12 @@ SOURCE_LABEL_MASKS: Dict[str, tuple[int, int, int]] = {
     "odir_s1": (1, 1, 1),
     "eyepacs_s1": (1, 0, 0),
     "aptos2019_highres": (1, 0, 0),
+    "airogs_light_v2": (0, 1, 0),
 }
 DEFAULT_MASK = (1, 1, 1)
 
 COMBINED_MANIFEST_NAME = "stage1_triage_combined_splits.csv"
+AIROGS_MANIFEST_NAME = "airogs_glaucoma_splits.csv"
 
 
 def _read(path: Path) -> List[Dict[str, str]]:
@@ -53,6 +59,7 @@ def build_stage1_combined_manifest(
     stage2_csv: str | Path,
     out_csv: str | Path,
     include_aptos: bool = True,
+    airogs_csv: str | Path | None = None,
 ) -> Dict[str, object]:
     """Write the combined Stage-1 manifest and return a summary dict."""
     rows = [dict(r) for r in _read(Path(stage1_csv))]
@@ -62,6 +69,8 @@ def build_stage1_combined_manifest(
             r["stage_role"] = "stage1_triage_aptos"
             r["path_768"] = ""  # Stage-1 trains at 512 px only
             rows.append(r)
+    if airogs_csv is not None:
+        rows += [dict(r) for r in _read(Path(airogs_csv))]
 
     for r in rows:
         mask = SOURCE_LABEL_MASKS.get(r.get("source_dataset", ""), DEFAULT_MASK)
@@ -97,14 +106,20 @@ def build_stage1_combined_manifest(
     }
 
 
-def ensure_stage1_combined_manifest(data_root: str | Path, include_aptos: bool = True) -> Path:
+def ensure_stage1_combined_manifest(
+    data_root: str | Path, include_aptos: bool = True, include_airogs: bool = False
+) -> Path:
     """Rebuild the combined manifest inside `data_root` (deterministic, <1 s) and return its path."""
     root = Path(data_root)
     out = root / COMBINED_MANIFEST_NAME
+    airogs = root / AIROGS_MANIFEST_NAME
+    if include_airogs and not airogs.exists():
+        raise FileNotFoundError(f"{airogs} missing: run `python -m src.data.airogs_manifest` or unpack airogs_processed.tar.gz")
     build_stage1_combined_manifest(
         root / "stage1_triage_splits.csv",
         root / "stage2_grading_splits.csv",
         out,
         include_aptos=include_aptos,
+        airogs_csv=airogs if include_airogs else None,
     )
     return out

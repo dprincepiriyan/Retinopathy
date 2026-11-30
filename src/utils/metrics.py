@@ -242,4 +242,9 @@ def multilabel_triage_metrics(
                 out[f"auc_dr_within_{src}"] = round(auc, 4)
                 within.append(auc)
         out["auc_dr_within_source_mean"] = round(float(np.mean(within)), 4) if within else float("nan")
+        if len(class_names) > 1:  # glaucoma per source: a pooled AUC can be won by recognising the camera
+            for src in sorted(set(src_arr.tolist())):
+                sel = (src_arr == src) & (mask[:, 1] > 0)
+                if sel.sum() > 0 and len(np.unique(targets[sel, 1])) > 1:
+                    out[f"auc_{class_names[1]}_within_{src}"] = round(float(roc_auc_score(targets[sel, 1], probs[sel, 1])), 4)
     return out

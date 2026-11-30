@@ -9,6 +9,8 @@ stage1_triage:
     # DR label is no longer predictable from the dataset/camera alone (EyePACS vs ODIR).
     use_combined_manifest: true
     include_aptos: true
+    # EyePACS-AIROGS glaucoma labels (airogs_glaucoma_splits.csv, built by src/data/airogs_manifest.py)
+    include_airogs: true
     resolution: 512
     val_fold: 4                      # Fold 0 is the locked test split
     augmentation: "medium"           # d4_only | light | medium | strong
@@ -42,6 +44,7 @@ stage1_triage:
     ema_decay: 0.999                 # set to null to disable EMA
     num_workers: 2
     select_metric: "macro_auc"       # or auc_dr_within_source_mean
+    init_checkpoint: null            # path to a stage1_multi_label_best.pth to fine-tune from (null = ImageNet)
 
   # ONH disc/cup U-Net needs REFUGE / ORIGA / Drishti-GS masks to be trained.
   # Until checkpoints/stage1_onh_unet_best.pth exists, vCDR is reported as unavailable.

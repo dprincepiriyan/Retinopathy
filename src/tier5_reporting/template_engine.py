@@ -13,6 +13,8 @@ from src.tier5_reporting.findings_schema import (
     EyeClinicalFindings,
 )
 
+GLAUCOMA_SUSPICION_PROB = 0.45  # report says "Elevated glaucoma suspicion" at or above this
+
 
 GRADE_LABELS: Dict[int, str] = {
     0: "Grade 0 — No Apparent Diabetic Retinopathy",
@@ -96,7 +98,7 @@ class DeterministicClinicalTemplateEngine:
     def build_other_pathologies_note(eye: EyeClinicalFindings) -> str:
         """Build the deterministic 1-line 'Note on Other Pathologies' from Stage-1 outputs."""
         if eye.onh_biomarkers is None:
-            if eye.prob_glaucoma >= 0.45:
+            if eye.prob_glaucoma >= GLAUCOMA_SUSPICION_PROB:
                 glaucoma_clause = (
                     f"Elevated glaucoma suspicion (P={eye.prob_glaucoma:.2f}; ONH cup-to-disc "
                     "measurement unavailable)"
@@ -177,7 +179,7 @@ class TemplateEngineHelpers:
     @staticmethod
     def glaucoma_clause_with_onh(eye: EyeClinicalFindings) -> str:
         vcdr = eye.onh_biomarkers.vcdr
-        if eye.prob_glaucoma >= 0.45 or vcdr >= 0.55:
+        if eye.prob_glaucoma >= GLAUCOMA_SUSPICION_PROB or vcdr >= 0.55:
             rim_note = (
                 "ISNT neuroretinal rim rule violated"
                 if eye.onh_biomarkers.isnt_rule_violated

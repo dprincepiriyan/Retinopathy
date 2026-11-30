@@ -37,6 +37,7 @@ from src.training.common import (
 )
 from src.utils.metrics import multilabel_triage_metrics
 from src.utils.tpu_accelerator import ColabTPUAccelerator
+from src.tier5_reporting.template_engine import GLAUCOMA_SUSPICION_PROB
 
 BEST_CKPT_NAME = "stage1_multi_label_best.pth"
 LAST_STATE_NAME = "stage1_last.pt"
@@ -79,6 +80,9 @@ def evaluate_stage1(model, loader, criterion, accel: ColabTPUAccelerator) -> Dic
     targets_arr = np.concatenate(targets)
     masks_arr = np.concatenate(masks)
     metrics = multilabel_triage_metrics(probs_arr, targets_arr, masks_arr, sources)
+    src_arr = np.asarray(sources)
+    for src in sorted(set(sources)):  # share of scans the report would call glaucoma-suspicious
+        metrics[f"glaucoma_flag_rate_{src}"] = round(float((probs_arr[src_arr == src, 1] >= GLAUCOMA_SUSPICION_PROB).mean()), 4)
     metrics["loss"] = round(total_loss / max(n, 1), 4)
     return {
         "metrics": metrics,
@@ -107,7 +111,9 @@ def train_stage1(
     set_seed(seed)
 
     manifest = (
-        ensure_stage1_combined_manifest(data_root, include_aptos=dcfg.get("include_aptos", True))
+        ensure_stage1_combined_manifest(
+            data_root, include_aptos=dcfg.get("include_aptos", True), include_airogs=dcfg.get("include_airogs", False)
+        )
         if dcfg.get("use_combined_manifest", True)
         else data_root / "stage1_triage_splits.csv"
     )
@@ -130,7 +136,16 @@ def train_stage1(
     print(f"[stage1] manifest={manifest.name} train={len(train_ds)} val={len(val_ds)} test={len(test_ds)}")
 
     spec = {"task": "stage1", **cfg["model"], "input_size": res}
-    model = build_model(spec).to(accel.device)
+    model = build_model(spec)
+    if tcfg.get("init_checkpoint"):  # fine-tune: start from a trained Stage-1 model instead of ImageNet
+        from src.models.factory import load_model_checkpoint
+
+        init_model, init_spec, _ = load_model_checkpoint(tcfg["init_checkpoint"])
+        if init_spec.get("backbone_name") != spec.get("backbone_name"):
+            raise ValueError(f"init_checkpoint backbone {init_spec.get('backbone_name')} != config {spec.get('backbone_name')}")
+        model.load_state_dict(init_model.state_dict(), strict=True)
+        print(f"[stage1] fine-tuning from {tcfg['init_checkpoint']}")
+    model = model.to(accel.device)
     lcfg = cfg.get("loss", {})
     criterion = AsymmetricFocalLoss(
         gamma_neg=lcfg.get("gamma_neg", 4.0),
@@ -247,7 +262,11 @@ def train_stage1(
             f"train_loss={running / max(n_batches, 1):.4f} val_loss={vm['loss']:.4f} "
             f"macroAUC={vm['macro_auc']:.4f} DR={vm.get('auc_dr', float('nan')):.3f} "
             f"DR(within-source)={vm.get('auc_dr_within_source_mean', float('nan')):.3f} "
-            f"GL={vm.get('auc_glaucoma', float('nan')):.3f} CAT={vm.get('auc_cataract', float('nan')):.3f}"
+            f"GL={vm.get('auc_glaucoma', float('nan')):.3f} "
+            f"GL(odir)={vm.get('auc_glaucoma_within_odir_s1', float('nan')):.3f} "
+            f"GL(airogs)={vm.get('auc_glaucoma_within_airogs_light_v2', float('nan')):.3f} "
+            f"GLflag(aptos)={vm.get('glaucoma_flag_rate_aptos2019_highres', float('nan')):.2f} "
+            f"CAT={vm.get('auc_cataract', float('nan')):.3f}"
             + (f" skipped_steps={skipped}" if skipped else "")
             + (f" nonfinite_batches={skipped_bad}" if skipped_bad else "")
             + (" *saved*" if improved else "")

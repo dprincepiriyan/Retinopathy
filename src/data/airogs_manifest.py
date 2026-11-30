@@ -29,9 +29,9 @@ from typing import Dict, List
 
 from src.data.dataset_cleaner_cli import _process_zip_batch_worker
 from src.data.datasets import deduplicate_records_by_phash
+from src.data.stage1_manifest import AIROGS_MANIFEST_NAME
 
 AIROGS_SOURCE = "airogs_light_v2"
-AIROGS_MANIFEST_NAME = "airogs_glaucoma_splits.csv"
 AIROGS_IMAGE_DIR = "airogs_512"
 COLUMNS = ["image_id", "patient_id", "laterality", "stage_role", "dr_grade", "glaucoma", "cataract",
            "source_dataset", "fold", "split", "quality_score", "phash", "path_512", "path_768"]
