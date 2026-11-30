@@ -127,3 +127,14 @@ def test_cached_iqa_score_is_numeric_so_mixed_rows_sort(tmp_path) -> None:
     missing, _ = _read_iqa_sidecar(str(tmp_path / "no_sidecar.jpg"))
     rows = [{"quality_score": 0.9}, {"quality_score": score}, {"quality_score": missing}]  # new + cached + unknown
     assert [r["quality_score"] for r in sorted(rows, key=lambda x: float(x["quality_score"] or 0))] == [missing, score, 0.9]
+
+
+def test_airogs_splits_keep_kaggle_test_locked_and_folds_stratified() -> None:
+    from src.data.airogs_manifest import assign_splits
+
+    rows = [{"kaggle_folder": f, "glaucoma": g} for f in ("train", "validation", "test") for g in (0, 1) for _ in range(8)]
+    assign_splits(rows)
+    assert all((r["split"], r["fold"]) == ("test", 0) for r in rows if r["kaggle_folder"] == "test")
+    for g in (0, 1):  # each label is spread evenly over folds 1-4
+        folds = [r["fold"] for r in rows if r["kaggle_folder"] != "test" and r["glaucoma"] == g]
+        assert sorted(set(folds)) == [1, 2, 3, 4] and all(folds.count(f) == 4 for f in (1, 2, 3, 4))
