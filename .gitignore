@@ -38,3 +38,4 @@ htmlcov/
 .idea/
 .DS_Store
 Thumbs.db
+/checkpoint_exp/
