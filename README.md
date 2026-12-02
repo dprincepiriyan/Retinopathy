@@ -58,6 +58,7 @@ Key properties:
 
 - **ImageNet-pretrained `timm` backbones** (default EfficientNet-B3) with GeM pooling and the task heads; the from-scratch `ResViTPro` / StrongCNN+ConvNeXt ensemble remain available as `arch: resvit_pro` / `arch: legacy_ensemble` for ablations.
 - **Stage-1 source-shortcut fix:** in the original Stage-1 data every DR-positive image is EyePACS and every negative is ODIR. Training uses `stage1_triage_combined_splits.csv` (built automatically), which adds APTOS DR-negative and DR-positive scans and masks unknown labels. Report `auc_dr_within_source_mean`, not just `auc_dr`.
+- **Glaucoma beyond ODIR:** glaucoma labels used to come only from ODIR, so v1 flagged 82% of APTOS eyes. Stage-1 now also trains on EyePACS-AIROGS-light-V2 (`python -m src.data.airogs_manifest --zip datasets/glaucoma.zip`, deduplicated), and the report threshold is 0.67 (95% specificity): 5% of APTOS flagged, 80% / 77% of AIROGS / ODIR glaucoma caught on test.
 - **True out-of-fold predictions:** one Stage-2 model per validation fold (1–4); fold 0 is the locked test split, evaluated once per model. The four fold models are ensembled at inference.
 - **Correct mixed precision:** fp16 on T4 uses a `GradScaler`; bf16 where supported.
 - **Resumable:** every epoch writes a full training state (model, optimizer, EMA, scaler); finished folds are skipped, so CV can span several Colab sessions.
