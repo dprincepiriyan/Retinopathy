@@ -13,7 +13,10 @@ from src.tier5_reporting.findings_schema import (
     EyeClinicalFindings,
 )
 
-GLAUCOMA_SUSPICION_PROB = 0.45  # report says "Elevated glaucoma suspicion" at or above this
+# Report says "Elevated glaucoma suspicion" at or above this. Tuned for the AIROGS-fine-tuned Stage-1
+# weights: 95% specificity on val normals; on test it flags 5% of APTOS and catches 80% / 77% of
+# AIROGS / ODIR glaucoma. Re-tune whenever the Stage-1 weights change (v1 weights used 0.45).
+GLAUCOMA_SUSPICION_PROB = 0.67
 
 
 GRADE_LABELS: Dict[int, str] = {
