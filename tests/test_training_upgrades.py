@@ -462,3 +462,23 @@ def test_calibration_report_measures_the_sets_clinicians_see() -> None:
     rep = evaluate_calibrated(pred, np.array([0.5, 1.5, 2.5, 3.5]), temperature=1.0, q_hat=0.4, alpha=0.05, n_boot=10)
     assert rep["conformal_mean_set_size"] == 2.0  # {0, 1}, not the bare LAC set {0}
     assert rep["conformal_coverage"] == 1.0
+
+
+def test_stage2_extra_manifests_and_per_source_metrics(tmp_path) -> None:
+    from src.training.stage2 import metrics_by_source, stage2_manifest
+
+    (tmp_path / "base.csv").write_text("image_id,dr_grade\naptos2019_a,0\n")
+    (tmp_path / "ddr.csv").write_text("image_id,dr_grade\nddr_b,4\n")
+    assert stage2_manifest(tmp_path, {"manifest": "base.csv"}) == tmp_path / "base.csv"  # v1: untouched
+    out = stage2_manifest(tmp_path, {"manifest": "base.csv", "extra_manifests": ["ddr.csv"]})
+    assert out.read_text() == "image_id,dr_grade\naptos2019_a,0\nddr_b,4\n"
+    (tmp_path / "bad.csv").write_text("other,cols\nx,1\n")
+    with pytest.raises(ValueError):
+        stage2_manifest(tmp_path, {"manifest": "base.csv", "extra_manifests": ["bad.csv"]})
+
+    y = np.tile(np.arange(5), 8)
+    probs = np.eye(5)[y] * 0.9 + 0.02
+    pred = {"targets": y, "probs": probs, "continuous_scores": y.astype(float),
+            "referable_probs": (y >= 2).astype(float), "image_ids": np.array([f"{s}_{i}" for i, s in enumerate(["aptos2019", "ddr"] * 20)])}
+    by = metrics_by_source(pred)
+    assert set(by) == {"aptos2019", "ddr"} and by["ddr"]["qwk"] == 1.0

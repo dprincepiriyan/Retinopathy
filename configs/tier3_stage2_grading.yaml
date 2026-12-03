@@ -7,6 +7,8 @@ stage2_grading:
 
   data:
     manifest: "stage2_grading_splits.csv"
+    # Extra grading data appended to the manifest (built by src/data/ddr_manifest.py); [] = APTOS only (v1)
+    extra_manifests: ["ddr_grading_splits.csv"]
     augmentation: "medium"
 
   model:
