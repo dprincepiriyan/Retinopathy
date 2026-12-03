@@ -65,13 +65,15 @@ stage2_grading:
       soft_qwk_start: 0.0
       soft_qwk_end: 0.0
       train_gem_p: false
-    - name: "phase_b_768"
-      resolution: 768
-      epochs: 14                     # longer high-res phase: microaneurysms (mild DR) need 768 px
-      batch_size: 8
-      grad_accum_steps: 4            # effective batch 32
-      lr: 8.0e-5
-      warmup_epochs: 0.5
-      soft_qwk_start: 0.1
-      soft_qwk_end: 0.3
-      train_gem_p: true
+    # v2 (APTOS + DDR) trains at 512 px only: DDR images are natively 512 px and in v1 the 768 px
+    # phase won only fold 1. Uncomment to restore v1's second phase.
+    # - name: "phase_b_768"
+    #   resolution: 768
+    #   epochs: 14                     # longer high-res phase: microaneurysms (mild DR) need 768 px
+    #   batch_size: 8
+    #   grad_accum_steps: 4            # effective batch 32
+    #   lr: 8.0e-5
+    #   warmup_epochs: 0.5
+    #   soft_qwk_start: 0.1
+    #   soft_qwk_end: 0.3
+    #   train_gem_p: true
