@@ -3,9 +3,8 @@
 Implements:
 1. Automated Circular FOV Detection & Aspect-Preserving 1:1 Square Padding
    (preserves circular Optic Disc geometry for accurate vCDR calculation).
-2. Ben Graham Local Illumination Subtraction:
-   I_BG(x, y) = 4 * I(x, y) - 4 * (G_sigma * I)(x, y) + 128, where sigma = R / 30.
-3. Green-Channel (540-570nm peak absorption for MA/HE) & LAB Luminance CLAHE.
+2. Green-Channel (540-570nm peak absorption for MA/HE) & LAB Luminance CLAHE.
+   (Ben Graham illumination subtraction was removed: training data and inference use CLAHE only.)
 """
 
 from dataclasses import dataclass

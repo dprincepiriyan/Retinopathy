@@ -91,7 +91,7 @@ flowchart TD
         IMG["Patient Scan: Bilateral Fundus Pair (OD & OS)"] --> FOV["Automated Circular FOV Crop & Aspect-Preserving Padding"]
         FOV --> IQA["Lightweight IQA Gatekeeper (Blur, Flash Glare, Media Opacity)"]
         IQA -- "Ungradable" --> REJ["Clinical Quality Rejection & Recapture Flag"]
-        IQA -- "Gradable / Salvageable" --> NORM["Multi-Channel Preprocessing Bank:<br/>1. Ben Graham Local Illumination Subtraction<br/>2. Green-Channel + LAB CLAHE Contrast Normalization"]
+        IQA -- "Gradable / Salvageable" --> NORM["Green-Channel + LAB CLAHE Contrast Normalization"]
     end
 
     subgraph Tier1["Tier 1: Domain Harmonization & Micro-Lesion Preservation"]
@@ -149,11 +149,7 @@ flowchart TD
 Deterministic ophthalmic algorithms eliminate illumination, black border, and sensor variances before neural processing:
 1. **Automated Circular FOV Detection & Aspect-Preserving Square Pad:**
    - Detects the boundary of the circular fundus lens using Otsu thresholding and contour bounding. Pads with reflection/black padding to a 1:1 aspect ratio to ensure the circular optic disc geometry is not distorted (critical for accurate Cup-to-Disc Ratio calculation).
-2. **Ben Graham Local Illumination Normalization:**
-   - Standardizes variations in pigmentation and flash lighting:
-     $$I_{\text{BG}}(x, y) = 4 \cdot I(x, y) - 4 \cdot (G_{\sigma} * I)(x, y) + 128$$
-     where $\sigma = R / 30$ ($R$ is the detected fundus radius).
-3. **Green-Channel + LAB CLAHE Contrast Normalization:**
+2. **Green-Channel + LAB CLAHE Contrast Normalization:**
    - Retinal hemorrhages and microaneurysms exhibit peak optical absorption at $540\text{--}570\text{ nm}$ (the Green channel). CLAHE (Contrast Limited Adaptive Histogram Equalization, tile $8\times 8$, clip limit $2.0$) applied to the Green and LAB luminance channels sharply accentuates micro-vascular pathology.
 
 ---
@@ -270,7 +266,7 @@ sequenceDiagram
 - Lock an untouched, un-augmented test split reflecting the **natural clinical prevalence** (~73% Grade 0, ~2% Grade 4) to ensure reported metrics represent real-world screening performance.
 
 #### Phase 2: Tier 0 & Tier 1 Preprocessing Pipeline
-- Execute circular FOV crop, aspect-preserving padding, Ben Graham normalization, and Green-channel CLAHE offline on local laptops.
+- Execute circular FOV crop, aspect-preserving padding and Green-channel CLAHE offline on local laptops (the same steps run at inference).
 - Pre-generate Fourier Domain Adaptation (FDA) reference amplitudes and cache $512\times 512$ and $768\times 768$ tensors for zero I/O bottleneck during Colab training.
 
 #### Phase 3: Stage-1 Multi-Label Triage Training (Colab L4/T4)
@@ -305,7 +301,7 @@ The repository in `d:/Retinopathy` is organized as a clean, production-grade dee
 d:/Retinopathy/
 ├── configs/
 │   ├── paths.yaml                      # Dataset paths (EyePACS, Messidor-2, APTOS, IDRiD, ODIR)
-│   ├── tier0_1_preprocessing.yaml      # FOV crop, Ben Graham, CLAHE, FDA & CDAE parameters
+│   ├── tier0_1_preprocessing.yaml      # FOV crop, CLAHE, FDA & CDAE parameters
 │   ├── tier2_stage1_triage.yaml        # Multi-label StrongCNN, ConvNeXt-V2, ONH-ROI configs
 │   ├── tier3_stage2_grading.yaml       # ResViT-Pro, GeM pooling, progressive 768px configs
 │   ├── tier4_ensemble_deploy.yaml      # Nelder-Mead QWK thresholds, Stacking, TTA configs
