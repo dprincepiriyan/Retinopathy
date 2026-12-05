@@ -143,6 +143,30 @@ def predict_stage2(model, loader, accel: ColabTPUAccelerator) -> Dict[str, np.nd
     }
 
 
+def stage2_manifest(data_root: Path, dcfg: Dict[str, Any]) -> Path:
+    """Base manifest, or base + `extra_manifests` (e.g. DDR) concatenated into one combined CSV."""
+    base = Path(data_root) / dcfg.get("manifest", "stage2_grading_splits.csv")
+    extras = [Path(data_root) / m for m in dcfg.get("extra_manifests") or []]
+    if not extras:
+        return base
+    lines = base.read_text(encoding="utf-8").splitlines(keepends=True)
+    for e in extras:
+        extra_lines = e.read_text(encoding="utf-8").splitlines(keepends=True)
+        if extra_lines[0] != lines[0]:
+            raise ValueError(f"{e.name} columns differ from {base.name}")
+        lines += extra_lines[1:]
+    out = Path(data_root) / "stage2_grading_combined_splits.csv"
+    out.write_text("".join(lines), encoding="utf-8")
+    return out
+
+
+def metrics_by_source(pred: Dict[str, np.ndarray]) -> Dict[str, Dict[str, float]]:
+    """stage2_metrics per dataset (image_id prefix), so APTOS-only numbers stay comparable with v1."""
+    src = np.array([str(i).split("_")[0] for i in pred["image_ids"]])
+    n = len(src)
+    return {s: stage2_metrics({k: v[src == s] for k, v in pred.items() if len(v) == n}) for s in sorted(set(src))}
+
+
 def stage2_metrics(pred: Dict[str, np.ndarray]) -> Dict[str, float]:
     """Clinical metrics for argmax grades + QWK of default-thresholded continuous score."""
     y = pred["targets"]
@@ -169,7 +193,7 @@ def train_stage2_fold(
     seed = int(tcfg.get("seed", 42)) + val_fold
     set_seed(seed)
 
-    manifest = str(data_root / dcfg.get("manifest", "stage2_grading_splits.csv"))
+    manifest = str(stage2_manifest(data_root, dcfg))
     aug = RetinalTrainAugment(dcfg.get("augmentation", "medium"))
     phases: List[Dict[str, Any]] = cfg["curriculum"]
     total_epochs = sum(int(p["epochs"]) for p in phases)
@@ -396,6 +420,8 @@ def aggregate_cv(out_dir: str | Path, folds: List[int], mirror_dir: Optional[str
         "oof_metrics": stage2_metrics(oof),
         "test_ensemble_metrics": stage2_metrics(test_ens),
         "test_per_fold_metrics": {f: stage2_metrics(p) for f, p in zip(folds, test_parts)},
+        "oof_metrics_by_source": metrics_by_source(oof),
+        "test_ensemble_metrics_by_source": metrics_by_source(test_ens),
     }
     write_json(out_dir / "stage2_cv_metrics.json", summary)
     for name in ("stage2_oof.npz", "stage2_test_ensemble.npz", "stage2_cv_metrics.json"):
@@ -422,7 +448,7 @@ def run_stage2_cv(
     folds = list(folds or all_folds)
     accel = accel or ColabTPUAccelerator(prefer_tpu=False)
     mirror = Path(mirror_dir) if mirror_dir else None
-    manifest = Path(data_root) / cfg["data"].get("manifest", "stage2_grading_splits.csv")
+    manifest = stage2_manifest(Path(data_root), cfg["data"])
     fingerprint = recipe_fingerprint(cfg, manifest)
     print(f"[stage2] recipe fingerprint {fingerprint}")
     for f in sorted(set(folds) | set(all_folds)):
@@ -449,6 +475,8 @@ def run_stage2_cv(
         summary = aggregate_cv(out_dir, all_folds, mirror_dir)
         print("[stage2] OOF:", summary["oof_metrics"])
         print("[stage2] TEST (fold ensemble):", summary["test_ensemble_metrics"])
+        for src, m in summary["test_ensemble_metrics_by_source"].items():
+            print(f"[stage2] TEST {src} only:", m)
         return summary
     missing = [f for f in all_folds if not _is_done(out_dir, f, fingerprint)]
     print(f"[stage2] folds still to train: {missing}")

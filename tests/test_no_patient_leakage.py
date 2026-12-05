@@ -132,9 +132,9 @@ def test_cached_iqa_score_is_numeric_so_mixed_rows_sort(tmp_path) -> None:
 def test_airogs_splits_keep_kaggle_test_locked_and_folds_stratified() -> None:
     from src.data.airogs_manifest import assign_splits
 
-    rows = [{"kaggle_folder": f, "glaucoma": g} for f in ("train", "validation", "test") for g in (0, 1) for _ in range(8)]
+    rows = [{"is_test": f == "test", "glaucoma": g} for f in ("train", "validation", "test") for g in (0, 1) for _ in range(8)]
     assign_splits(rows)
-    assert all((r["split"], r["fold"]) == ("test", 0) for r in rows if r["kaggle_folder"] == "test")
+    assert all((r["split"], r["fold"]) == ("test", 0) for r in rows if r["is_test"])
     for g in (0, 1):  # each label is spread evenly over folds 1-4
-        folds = [r["fold"] for r in rows if r["kaggle_folder"] != "test" and r["glaucoma"] == g]
+        folds = [r["fold"] for r in rows if not r["is_test"] and r["glaucoma"] == g]
         assert sorted(set(folds)) == [1, 2, 3, 4] and all(folds.count(f) == 4 for f in (1, 2, 3, 4))
