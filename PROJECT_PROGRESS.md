@@ -19,7 +19,7 @@
 - [x] **Milestone 5b — Pre-Training Correctness Review & Fixes (Nov 21, 2026):** see Section 7.
 - [x] **Milestone 6 — Cloud Training on Google Colab (v1, tag `v1-stage2-baseline`):** Stage-1 triage (test macro-AUC 0.969) and Stage-2 4-fold CV on Colab GPUs, calibrated in notebook 03. Locked APTOS test, 4-fold ensemble: QWK 0.907 (95% CI 0.889–0.924), referable-DR AUC 0.981, sensitivity 99.2% at 85% specificity, ECE 0.066 → 0.021 after temperature scaling, conformal coverage 96.3% (target 95%).
 - [x] **Milestone 7 — Stage-1 glaucoma beyond ODIR (Dec 2, 2026):** v1 flagged 82% of APTOS eyes as glaucoma suspects because glaucoma labels came only from ODIR. Fine-tuned Stage-1 with EyePACS-AIROGS-light-V2 (`src/data/airogs_manifest.py`, deduplicated) and set the report threshold to 0.67 (95% specificity on validation). Test: APTOS flagged 5%, glaucoma caught 80% (AIROGS) / 77% (ODIR), against 45% / 66% for v1 at the same false-alarm level.
-- [ ] **Milestone 8 — Stage-2 v2 with DDR (in progress, branch `experiments/stage2-ddr`):** add DDR grading data (about 3× mild, 4.5× PDR) to lift the weak mild/PDR recall (v1 test: 0.41 / 0.42).
+- [x] **Milestone 8 — Stage-2 v2 with DDR (Dec 5, 2026):** added DDR grading data (`src/data/ddr_manifest.py`, 11,903 images after quality gate and dedup, 15% a locked DDR test split) and trained the 4 folds at 512 px only. Same locked APTOS test, calibrated, v1 → v2: QWK 0.907 → 0.925 (95% CI 0.907–0.941), referable sensitivity 92.7% → 94.2%, specificity 93.8% → 94.1%, accuracy 74.7% → 81.7%, moderate recall 0.49 → 0.75, PDR 0.42 → 0.54 (mild 0.41 → 0.34, i.e. 2 of 32 eyes). DDR test: QWK 0.892. Open item: ECE on APTOS 0.058 (v1 0.021), since the temperature is fitted mostly on DDR.
 
 ---
 
