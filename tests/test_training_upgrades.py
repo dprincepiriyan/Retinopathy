@@ -147,6 +147,15 @@ def test_calibration_reports_honest_test_coverage() -> None:
     assert lo <= rep["qwk_thresholded"] <= hi
 
 
+def test_calibration_fits_temperature_on_one_source_only() -> None:
+    oof = _synthetic_oof(seed=1)
+    oof["image_ids"] = np.array([("aptos_" if i % 3 == 0 else "ddr_") + str(i) for i in range(len(oof["targets"]))])
+    payload = calibrate_stage2(oof, calib_source="aptos")
+    assert payload["n_temperature_fit"] + payload["n_conformal_fit"] == 200 and payload["calib_source"] == "aptos"
+    with pytest.raises(ValueError):
+        calibrate_stage2(oof, calib_source="messidor")
+
+
 def test_temperature_and_conformal_override() -> None:
     p = np.array([[0.7, 0.2, 0.05, 0.03, 0.02]])
     assert apply_temperature(p, 2.0)[0, 0] < 0.7 < apply_temperature(p, 0.5)[0, 0]

@@ -3,8 +3,8 @@
 Data use (no double-dipping between temperature and conformal calibration):
 
 - QWK decision thresholds      <- all OOF scans (continuous severity score)
-- Temperature T                <- OOF half A
-- Conformal q_hat (alpha)      <- OOF half B, on temperature-scaled probabilities
+- Temperature T                <- OOF half A   (of `calib_source` rows only, if given)
+- Conformal q_hat (alpha)      <- OOF half B, on temperature-scaled probabilities (same rows)
 - Reported coverage / QWK / ECE <- the locked TEST split (fold-ensemble predictions)
 
 The pipeline applies these quantities at inference via the same `apply_temperature`
@@ -98,11 +98,19 @@ def calibrate_stage2(
     test: Optional[Dict[str, np.ndarray]] = None,
     alpha: float = 0.05,
     seed: int = 42,
+    calib_source: Optional[str] = None,
 ) -> Dict[str, Any]:
     y = oof["targets"].astype(np.int64)
     thr_opt = NelderMeadQWKOptimizer().fit(oof["continuous_scores"], y)
 
-    a_idx, b_idx = _stratified_halves(y, seed)
+    # Grade thresholds use every OOF scan; T and q_hat use only the target population (image_id prefix),
+    # because pooled DDR rows made APTOS confidences off (ECE 0.058) and over-abstained (34%).
+    rows = np.arange(len(y))
+    if calib_source:
+        rows = np.where(np.char.startswith(oof["image_ids"].astype(str), calib_source))[0]
+        if len(rows) == 0:
+            raise ValueError(f"no OOF rows with image_id prefix {calib_source!r}")
+    a_idx, b_idx = (rows[h] for h in _stratified_halves(y[rows], seed))
     temp = TemperatureScaler().fit_multiclass(probs_to_pseudo_logits(oof["probs"][a_idx]), y[a_idx])
     cal_b = apply_temperature(oof["probs"][b_idx], temp.temperature)
     conformal = SplitConformalPredictor(alpha=alpha).fit(cal_b, y[b_idx])
@@ -114,6 +122,7 @@ def calibrate_stage2(
         "conformal_alpha": alpha,
         "conformal_score": "lac (1 - p_true) on temperature-scaled probabilities",
         "conformal_q_hat": round(float(conformal.q_hat_), 6),
+        "calib_source": calib_source or "all",
         "n_oof": int(len(y)),
         "n_temperature_fit": int(len(a_idx)),
         "n_conformal_fit": int(len(b_idx)),
@@ -132,6 +141,7 @@ def calibrate_from_files(
     out_json: str | Path,
     test_npz: Optional[str | Path] = None,
     alpha: float = 0.05,
+    calib_source: Optional[str] = "aptos",
 ) -> Dict[str, Any]:
     import json
 
@@ -139,7 +149,7 @@ def calibrate_from_files(
         with np.load(p, allow_pickle=False) as d:
             return {k: d[k] for k in d.files}
 
-    payload = calibrate_stage2(load(oof_npz), load(test_npz) if test_npz and Path(test_npz).exists() else None, alpha)
+    payload = calibrate_stage2(load(oof_npz), load(test_npz) if test_npz and Path(test_npz).exists() else None, alpha, calib_source=calib_source)
     out = Path(out_json)
     out.parent.mkdir(parents=True, exist_ok=True)
     with open(out, "w", encoding="utf-8") as f:
