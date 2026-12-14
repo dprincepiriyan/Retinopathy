@@ -4,6 +4,14 @@ An end-to-end, multi-stage deep learning framework for automated retinal patholo
 
 Designed as an advanced evolution of the multi-stage hybrid paradigm, overcoming early-stage micro-lesion degradation, severe class imbalance, and cross-device domain shifts across multi-centre fundus imaging.
 
+## 🎬 Demo
+
+![RetinaNet-Pro dashboard: two fundus photos are uploaded, the right eye is graded proliferative DR with urgent referral, the left eye is low-risk, and Grad-CAM++ heatmaps show where the model looked](docs/demo.gif)
+
+*Right eye: IDRiD_005 (reference grade 4). Left eye: IDRiD_140 (reference grade 0). The two images come from different patients and were paired only for this demo. The images were never used in training. This is a research prototype, not a medical device.*
+
+> **Image credit:** Fundus photographs from the Indian Diabetic Retinopathy Image Dataset (IDRiD): P. Porwal, S. Pachade, R. Kamble, M. Kokare, G. Deshmukh, V. Sahasrabuddhe and F. Meriaudeau, IEEE Dataport, 2018, [doi:10.21227/H25W98](https://dx.doi.org/10.21227/H25W98). They are licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Changes: the images are shown inside the dashboard, resized and contrast-enhanced, with Grad-CAM++ overlays.
+
 ---
 
 ## 🏛️ System Architecture Overview
