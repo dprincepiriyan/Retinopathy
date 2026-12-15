@@ -39,13 +39,22 @@ COLUMNS = ["image_id", "patient_id", "laterality", "stage_role", "dr_grade", "gl
 
 
 def assign_splits(rows: List[Dict], label_key: str = "glaucoma", seed: int = 42) -> None:
-    """Rows with `is_test` -> locked test (fold 0); the rest -> folds 1-4, stratified by `label_key`."""
+    """Rows with `is_test` -> locked test (fold 0); the rest -> folds 1-4, stratified by `label_key`.
+
+    A patient's images share one fold, stratified by the patient's highest label.
+    """
     rng = random.Random(seed)
-    for label in sorted({str(r[label_key]) for r in rows}):
-        pool = [r for r in rows if not r["is_test"] and str(r[label_key]) == label]
+    patients: Dict[str, List[Dict]] = {}
+    for r in rows:
+        if not r["is_test"]:
+            patients.setdefault(r["patient_id"], []).append(r)
+    label_of = {p: max(str(r[label_key]) for r in rs) for p, rs in patients.items()}
+    for label in sorted(set(label_of.values())):
+        pool = [p for p in patients if label_of[p] == label]
         rng.shuffle(pool)
-        for i, r in enumerate(pool):
-            r["split"], r["fold"] = "train_val", 1 + i % 4
+        for i, p in enumerate(pool):
+            for r in patients[p]:
+                r["split"], r["fold"] = "train_val", 1 + i % 4
     for r in rows:
         if r["is_test"]:
             r["split"], r["fold"] = "test", 0
@@ -72,7 +81,8 @@ def process_dedup_and_write(
 
     # Existing scans go first, so a new image matching any of them is the one dropped.
     existing = []
-    for name in ("stage1_triage_splits.csv", "stage2_grading_splits.csv", AIROGS_MANIFEST_NAME):
+    for name in ("stage1_triage_splits.csv", "stage2_grading_splits.csv", AIROGS_MANIFEST_NAME,
+                 "ddr_grading_splits.csv", "messidor2_test_splits.csv"):
         if (data_root / name).exists() and name != manifest_name:
             with open(data_root / name, encoding="utf-8") as f:
                 existing += [{"phash": r["phash"], "image_id": r["image_id"]} for r in csv.DictReader(f)]

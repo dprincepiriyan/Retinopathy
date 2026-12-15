@@ -133,8 +133,19 @@ def test_airogs_splits_keep_kaggle_test_locked_and_folds_stratified() -> None:
     from src.data.airogs_manifest import assign_splits
 
     rows = [{"is_test": f == "test", "glaucoma": g} for f in ("train", "validation", "test") for g in (0, 1) for _ in range(8)]
+    for i, r in enumerate(rows):
+        r["patient_id"] = str(i)
     assign_splits(rows)
     assert all((r["split"], r["fold"]) == ("test", 0) for r in rows if r["is_test"])
     for g in (0, 1):  # each label is spread evenly over folds 1-4
         folds = [r["fold"] for r in rows if not r["is_test"] and r["glaucoma"] == g]
         assert sorted(set(folds)) == [1, 2, 3, 4] and all(folds.count(f) == 4 for f in (1, 2, 3, 4))
+
+
+def test_extra_dataset_splits_keep_both_eyes_in_one_fold() -> None:
+    from src.data.airogs_manifest import assign_splits
+
+    rows = [{"is_test": False, "patient_id": f"p{i}", "dr_grade": (i + eye) % 5} for i in range(60) for eye in (0, 1)]
+    assign_splits(rows, "dr_grade")
+    assert all(a["fold"] == b["fold"] for a, b in zip(rows[::2], rows[1::2]))
+    assert {r["fold"] for r in rows} == {1, 2, 3, 4}
