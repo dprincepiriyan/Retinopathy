@@ -12,6 +12,20 @@ Designed as an advanced evolution of the multi-stage hybrid paradigm, overcoming
 
 > **Image credit:** Fundus photographs from the Indian Diabetic Retinopathy Image Dataset (IDRiD): P. Porwal, S. Pachade, R. Kamble, M. Kokare, G. Deshmukh, V. Sahasrabuddhe and F. Meriaudeau, IEEE Dataport, 2018, [doi:10.21227/H25W98](https://dx.doi.org/10.21227/H25W98). They are licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Changes: the images are shown inside the dashboard, resized and contrast-enhanced, with Grad-CAM++ overlays.
 
+## 📊 Results
+
+Stage-2 DR grading: 4-model ensemble with the deployed calibration and grade thresholds, on images never used for training.
+
+| Test set | Images | Referable DR sensitivity | Referable DR specificity | Referable AUC | QWK (95% CI) | Exact-grade accuracy |
+|---|---|---|---|---|---|---|
+| APTOS 2019 (held-out split) | 679 | 94.2% | 94.1% | 0.987 | 0.925 (0.907–0.941) | 83.7% |
+| DDR (held-out split) | 1,792 | 84.4% | 95.6% | 0.971 | 0.892 (0.878–0.906) | 78.4% |
+| **Messidor-2 (external, no training data from this source)** | 1,735 | **81.5%** | **91.0%** | **0.933** | **0.679 (0.648–0.707)** | **59.8%** |
+
+Referable DR means grade 2 or higher. **Messidor-2 is the fairest guide to a new hospital:** performance drops there, mostly because healthy eyes are graded mild and severe or proliferative eyes are graded too low. About 25–28% of eyes are sent to human review instead of getting an automatic grade.
+
+Stage-1 triage on held-out test splits: cataract AUC 0.957, glaucoma AUC 0.935 (ODIR). At the report threshold it catches 80% (AIROGS) and 77% (ODIR) of glaucoma cases.
+
 ---
 
 ## 🏛️ System Architecture Overview
@@ -25,7 +39,7 @@ The system operates across a **6-Tier Modular Pipeline (Tiers 0–5)**:
 
 2. **Tier 1: Domain Harmonization & Micro-Lesion Preservation**
    - **Fourier Domain Adaptation (FDA):** Generator-free, low-frequency amplitude style alignment (<5ms latency, zero lesion hallucination risk).
-   - **Residual Attention U-Net CDAE:** Predicts noise residuals ($\hat{x} = x + lpha \cdot \Delta x$) to preserve microaneurysms (<10px) while removing sensor/Poisson noise.
+   - **Residual Attention U-Net CDAE:** Predicts noise residuals ($\hat{x} = x + \alpha \cdot \Delta x$) to preserve microaneurysms (<10px) while removing sensor/Poisson noise.
 
 3. **Tier 2: Stage-1 Multi-Label Disease Triage & Glaucoma ONH Engine**
    - Multi-label binary classification (independent Sigmoids for **Diabetic Retinopathy**, **Glaucoma**, and **Cataract**).
@@ -71,7 +85,7 @@ Key properties:
 - **True out-of-fold predictions:** one Stage-2 model per validation fold (1–4); fold 0 is the locked test split, evaluated once per model. The four fold models are ensembled at inference.
 - **Correct mixed precision:** fp16 on T4 uses a `GradScaler`; bf16 where supported.
 - **Resumable:** every epoch writes a full training state (model, optimizer, EMA, scaler); finished folds are skipped, so CV can span several Colab sessions.
-- **Calibration without double-dipping:** thresholds on all OOF, temperature on OOF half A, conformal on OOF half B, and everything reported on the test split with bootstrap CIs.
+- **Calibration without double-dipping:** thresholds on all OOF, temperature on OOF half A, conformal on OOF half B (temperature and conformal on APTOS rows only), and everything reported on the test split with bootstrap CIs.
 - **Inference parity & safety:** inference resizes exactly like the training-data writer, checkpoints load with `strict=True`, untrained modules (CDAE denoiser, ONH disc/cup U-Net) are never applied, temperature + thresholds are used at inference, and Grad-CAM++ uses real gradients. Saliency regions are not labelled as specific lesions unless a lesion-supervised model is used.
 
 Quick local setup, smoke run (CPU, tiny), and dashboard:
@@ -86,7 +100,8 @@ streamlit run app/dashboard.py
 
 ### Known limitations / next steps
 
-- Stage-2 is trained on APTOS-2019 only (single source, ~3.4k images). Add EyePACS / DDR / Messidor-2 and keep **Messidor-2 or IDRiD as an external test set** never used for training.
+- Stage-2 is trained on APTOS 2019 + DDR and loses accuracy on an unseen hospital (Messidor-2, see [Results](#-results)). Next: add an EyePACS subset for more camera variety. **Messidor-2 stays an external test set** and is never used for training.
+- Confidence is less reliable away from APTOS: the 95% prediction sets contain the true grade for 90.7% of Messidor-2 eyes.
 - Stage-1 DR labels still partially correlate with source (EyePACS positives only); the within-source AUC is the trustworthy number.
 - The ONH disc/cup U-Net, the CDAE denoiser and the lesion branch need their own labelled data (REFUGE/ORIGA, IDRiD/DDR lesion masks) before they are used clinically.
 
@@ -102,5 +117,5 @@ For the full forensic paper audit, mathematical formulas, and phase-by-phase imp
 ## ⚖️ License & Disclaimer
 
 - **Code:** released under the [MIT License](./LICENSE).
-- **Datasets & trained weights:** the MIT license covers only the source code in this repository. The fundus image datasets (APTOS 2019, EyePACS, ODIR-5K and others) are **not** redistributed here and remain subject to their original licenses / terms of use. Model weights trained on them should be treated as subject to those same terms (several permit non-commercial research use only).
+- **Datasets & trained weights:** the MIT license covers only the source code in this repository. The fundus image datasets (APTOS 2019, EyePACS, ODIR-5K and others) are **not** redistributed here (except the two credited IDRiD photographs shown in the demo, CC BY 4.0) and remain subject to their original licenses / terms of use. Model weights trained on them should be treated as subject to those same terms (several permit non-commercial research use only).
 - **Not a medical device:** this is a research and educational project. It has not been clinically validated or approved by any regulatory body and must not be used to diagnose, treat or make referral decisions for real patients.
