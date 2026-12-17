@@ -19,7 +19,11 @@
 - [x] **Milestone 5b — Pre-Training Correctness Review & Fixes (Nov 21, 2026):** see Section 7.
 - [x] **Milestone 6 — Cloud Training on Google Colab (v1, tag `v1-stage2-baseline`):** Stage-1 triage (test macro-AUC 0.969) and Stage-2 4-fold CV on Colab GPUs, calibrated in notebook 03. Locked APTOS test, 4-fold ensemble: QWK 0.907 (95% CI 0.889–0.924), referable-DR AUC 0.981, sensitivity 99.2% at 85% specificity, ECE 0.066 → 0.021 after temperature scaling, conformal coverage 96.3% (target 95%).
 - [x] **Milestone 7 — Stage-1 glaucoma beyond ODIR (Dec 2, 2026):** v1 flagged 82% of APTOS eyes as glaucoma suspects because glaucoma labels came only from ODIR. Fine-tuned Stage-1 with EyePACS-AIROGS-light-V2 (`src/data/airogs_manifest.py`, deduplicated) and set the report threshold to 0.67 (95% specificity on validation). Test: APTOS flagged 5%, glaucoma caught 80% (AIROGS) / 77% (ODIR), against 45% / 66% for v1 at the same false-alarm level.
-- [x] **Milestone 8 — Stage-2 v2 with DDR (Dec 5, 2026):** added DDR grading data (`src/data/ddr_manifest.py`, 11,903 images after quality gate and dedup, 15% a locked DDR test split) and trained the 4 folds at 512 px only. Same locked APTOS test, calibrated, v1 → v2: QWK 0.907 → 0.925 (95% CI 0.907–0.941), referable sensitivity 92.7% → 94.2%, specificity 93.8% → 94.1%, accuracy 74.7% → 81.7%, moderate recall 0.49 → 0.75, PDR 0.42 → 0.54 (mild 0.41 → 0.34, i.e. 2 of 32 eyes). DDR test: QWK 0.892. Open item: ECE on APTOS 0.058 (v1 0.021), since the temperature is fitted mostly on DDR.
+- [x] **Milestone 8 — Stage-2 v2 with DDR (Dec 5, 2026):** added DDR grading data (`src/data/ddr_manifest.py`, 11,903 images after quality gate and dedup, 15% a locked DDR test split) and trained the 4 folds at 512 px only. Same locked APTOS test, calibrated, v1 → v2: QWK 0.907 → 0.925 (95% CI 0.907–0.941), referable sensitivity 92.7% → 94.2%, specificity 93.8% → 94.1%, accuracy 74.7% → 81.7%, moderate recall 0.49 → 0.75, PDR 0.42 → 0.54 (mild 0.41 → 0.34, i.e. 2 of 32 eyes). DDR test: QWK 0.892. ECE on APTOS 0.058 (v1 0.021), since the temperature is fitted mostly on DDR (see Milestone 9). The accuracy and per-grade recalls here use the top class probability; with the deployed grade thresholds v2 reaches 83.7% accuracy and 0.59 mild recall.
+- [x] **Milestone 9 — APTOS-fitted calibration (Dec 13, 2026):** temperature and conformal `q_hat` are now fitted on APTOS out-of-fold rows only. APTOS test: ECE 0.058 → 0.050, human-review rate 34% → 25%, conformal coverage 97.6% (target 95%); grades unchanged. DDR coverage 94.8%.
+- [x] **Milestone 10 — External test on Messidor-2 (Dec 13, 2026):** 1,735 images, test-only (`src/data/messidor_manifest.py`, `src/training/external_eval.py`). Referable sensitivity 81.5%, specificity 91.0%, AUC 0.933, QWK 0.679, accuracy 59.8%, conformal coverage 90.7%.
+- [x] **Milestone 11 — README demo (Dec 14, 2026):** dashboard recording with two credited IDRiD images (CC BY 4.0).
+- [ ] **Milestone 12 — EyePACS subset for Stage-2:** 7,536 images prepared on branch `experiments/stage2-eyepacs`; fold 1 is not trained yet.
 
 ---
 
@@ -81,7 +85,7 @@ All authoritative scans from `dataset-1.zip` (`4,217`) and `dataset-3.zip` (`3,6
 
 ## 5. Verification & Unit Test Suite
 
-All **31 unit tests** in `tests/` pass (`pytest tests -q`):
+All **46 unit tests** in `tests/` pass (`pytest tests -q`):
 - `tests/test_no_patient_leakage.py`: Verifies perceptual hash deduplication and zero `patient_id` overlap across CV folds/test split (worse-eye aggregation is tested in `test_report_safety.py`).
 - `tests/test_microlesion_retention.py`: Verifies Fourier Domain Adaptation (`FDA`) and Residual Attention U-Net CDAE preserve `<10px` microaneurysms without hallucination.
 - `tests/test_ordinal_metrics.py`: Verifies `CORALOrdinalFocalLoss`, differentiable `SoftQWKLoss`, `AsymmetricFocalLoss`, and Nelder-Mead simplex QWK threshold optimization.
@@ -94,7 +98,7 @@ All **31 unit tests** in `tests/` pass (`pytest tests -q`):
 
 1. **Upload `retinopathy_processed.tar.gz` to Google Drive** (unchanged archive; the combined Stage-1 manifest is built automatically on Colab).
 2. **Notebook 01 — Stage-1 triage:** pretrained EfficientNet-B3, combined manifest, masked ASL loss. Watch `auc_dr_within_source_mean`.
-3. **Notebook 02 — Stage-2 grading, 4-fold CV:** Phase A 512 px (12 epochs) → Phase B 768 px (14 epochs) per fold (~1 h 25 min per fold on a T4). Spread folds across sessions with `FOLDS = [1, 2]` / `[3, 4]`; everything resumes from Drive.
+3. **Notebook 02 — Stage-2 grading, 4-fold CV:** 512 px, 12 epochs per fold (~45 min per fold on an L4). Spread folds across sessions with `FOLDS = [1, 2]` / `[3, 4]`; everything resumes from Drive.
 4. **Notebook 03 — Calibration:** thresholds / temperature / conformal from true OOF predictions; test-split report with bootstrap CIs.
 5. Copy `calibration_params.json`, `stage1_multi_label_best.pth` and `stage2_grader_fold*.pth` into `checkpoints/` and run `streamlit run app/dashboard.py`.
 
@@ -118,4 +122,4 @@ All **31 unit tests** in `tests/` pass (`pytest tests -q`):
 | D4-only augmentation | `RetinalTrainAugment`: mild colour / gamma / exposure / rotation / scale / blur |
 | Cached preprocessing wrote placeholder IQA score 0.90 | IQA score stored in a sidecar and reused; unknown otherwise |
 
-Test suite: **31 tests** (`pytest tests -q`), including checkpoint strictness, masked loss, manifest leakage, calibration coverage and an end-to-end pipeline run on trained checkpoints.
+Test suite: **46 tests** (`pytest tests -q`), including checkpoint strictness, masked loss, manifest leakage, calibration coverage and an end-to-end pipeline run on trained checkpoints.
